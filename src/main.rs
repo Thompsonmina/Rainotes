@@ -12,7 +12,7 @@ use ratatui::{
     layout::{Alignment, Constraint, Layout},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Paragraph, Wrap},
     Frame, Terminal,
 };
 
@@ -84,7 +84,7 @@ fn ui(frame: &mut Frame, app: &App) {
     );
 
     frame.render_widget(
-        Paragraph::new(app.text.as_str()),
+        Paragraph::new(app.text.as_str()).wrap(Wrap { trim: false }),
         areas[1],
     );
 
