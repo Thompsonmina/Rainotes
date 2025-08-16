@@ -90,8 +90,7 @@ fn ui(frame: &mut Frame, app: &App) {
 
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled(" ^X ", Style::default().fg(Color::Black).bg(Color::White)),
-            Span::raw(" Exit"),
+            Span::styled(" Ctrl+ X: Exit ", Style::default().fg(Color::Black).bg(Color::Cyan).add_modifier(Modifier::BOLD)),
         ])),
         areas[2],
     );
