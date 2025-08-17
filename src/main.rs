@@ -1,4 +1,5 @@
 use std::io::{self, stdout};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use ratatui::{
     backend::CrosstermBackend,
@@ -16,13 +17,35 @@ use ratatui::{
     Frame, Terminal,
 };
 
+const PALETTE: &[Color] = &[
+    Color::Rgb(155, 89, 255),  // electric violet
+    Color::Rgb(80, 160, 255),  // sky blue
+    Color::Rgb(60, 210, 180),  // teal
+    Color::Rgb(100, 220, 100), // lime green
+    Color::Rgb(255, 215, 60),  // gold
+    Color::Rgb(255, 130, 80),  // coral
+    Color::Rgb(255, 90, 160),  // hot pink
+];
+
+fn pick_color() -> Color {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    PALETTE[(secs as usize) % PALETTE.len()]
+}
+
 struct App {
     text: String,
+    accent: Color,
 }
 
 impl App {
     fn new() -> Self {
-        Self { text: String::new() }
+        Self {
+            text: String::new(),
+            accent: pick_color(),
+        }
     }
 }
 
@@ -71,15 +94,15 @@ fn ui(frame: &mut Frame, app: &App) {
     ])
     .split(frame.size());
 
+    let bar_style = Style::default()
+        .fg(Color::Black)
+        .bg(app.accent)
+        .add_modifier(Modifier::BOLD);
+
     frame.render_widget(
         Paragraph::new("Rainnotes")
             .alignment(Alignment::Center)
-            .style(
-                Style::default()
-                    .fg(Color::Black)
-                    .bg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
+            .style(bar_style),
         areas[0],
     );
 
@@ -90,7 +113,7 @@ fn ui(frame: &mut Frame, app: &App) {
 
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled(" Ctrl+ X: Exit ", Style::default().fg(Color::Black).bg(Color::Cyan).add_modifier(Modifier::BOLD)),
+            Span::styled(" Ctrl+ X: Exit ", bar_style),
         ])),
         areas[2],
     );
