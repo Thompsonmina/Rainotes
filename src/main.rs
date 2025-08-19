@@ -12,7 +12,7 @@ use ratatui::{
     },
     layout::{Alignment, Constraint, Layout},
     style::{Color, Modifier, Style},
-    text::{Line, Span},
+    text::{Line, Span, Text},
     widgets::{Paragraph, Wrap},
     Frame, Terminal,
 };
@@ -27,12 +27,41 @@ const PALETTE: &[Color] = &[
     Color::Rgb(255, 90, 160),  // hot pink
 ];
 
+const TEXT_PALETTE: &[Color] = &[
+    Color::Rgb(255, 160, 160),  
+    Color::Rgb(255, 200, 130),  
+    Color::Rgb(240, 230, 120),  
+    Color::Rgb(150, 220, 150),  
+    Color::Rgb(130, 190, 255),  
+    Color::Rgb(180, 150, 255),  
+    Color::Rgb(255, 150, 210),  
+];
+
 fn pick_color() -> Color {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
     PALETTE[(secs as usize) % PALETTE.len()]
+}
+
+fn colored_text(text: &str) -> Text {
+    let mut lines = Vec::new();
+    let mut idx = 0usize;
+
+    for line_str in text.split('\n') {
+        let spans: Vec<Span> = line_str
+            .chars()
+            .map(|c| {
+                let color = TEXT_PALETTE[idx % TEXT_PALETTE.len()];
+                idx += 1;
+                Span::styled(c.to_string(), Style::default().fg(color))
+            })
+            .collect();
+        lines.push(Line::from(spans));
+    }
+
+    Text::from(lines)
 }
 
 struct App {
@@ -107,7 +136,7 @@ fn ui(frame: &mut Frame, app: &App) {
     );
 
     frame.render_widget(
-        Paragraph::new(app.text.as_str()).wrap(Wrap { trim: false }),
+        Paragraph::new(colored_text(&app.text)).wrap(Wrap { trim: false }),
         areas[1],
     );
 
