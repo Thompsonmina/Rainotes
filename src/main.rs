@@ -18,24 +18,45 @@ use ratatui::{
 };
 
 const PALETTE: &[Color] = &[
-    Color::Rgb(155, 89, 255),  // electric violet
-    Color::Rgb(80, 160, 255),  // sky blue
-    Color::Rgb(60, 210, 180),  // teal
-    Color::Rgb(100, 220, 100), // lime green
-    Color::Rgb(255, 215, 60),  // gold
-    Color::Rgb(255, 130, 80),  // coral
-    Color::Rgb(255, 90, 160),  // hot pink
+    Color::Rgb(155, 89, 255),
+    Color::Rgb(80, 160, 255),
+    Color::Rgb(60, 210, 180),
+    Color::Rgb(100, 220, 100),
+    Color::Rgb(255, 215, 60),
+    Color::Rgb(255, 130, 80),
+    Color::Rgb(255, 90, 160),
 ];
 
 const TEXT_PALETTE: &[Color] = &[
-    Color::Rgb(255, 160, 160),  
-    Color::Rgb(255, 200, 130),  
-    Color::Rgb(240, 230, 120),  
-    Color::Rgb(150, 220, 150),  
-    Color::Rgb(130, 190, 255),  
-    Color::Rgb(180, 150, 255),  
-    Color::Rgb(255, 150, 210),  
+    Color::Rgb(255, 160, 160),
+    Color::Rgb(255, 200, 130),
+    Color::Rgb(240, 230, 120),
+    Color::Rgb(150, 220, 150),
+    Color::Rgb(130, 190, 255),
+    Color::Rgb(180, 150, 255),
+    Color::Rgb(255, 150, 210),
 ];
+
+enum RainbowMode {
+    Char,
+    Word,
+}
+
+impl RainbowMode {
+    fn label(&self) -> &'static str {
+        match self {
+            RainbowMode::Char => "Char",
+            RainbowMode::Word => "Word",
+        }
+    }
+
+    fn toggle(&self) -> RainbowMode {
+        match self {
+            RainbowMode::Char => RainbowMode::Word,
+            RainbowMode::Word => RainbowMode::Char,
+        }
+    }
+}
 
 fn pick_color() -> Color {
     let secs = SystemTime::now()
@@ -45,19 +66,44 @@ fn pick_color() -> Color {
     PALETTE[(secs as usize) % PALETTE.len()]
 }
 
-fn colored_text(text: &str) -> Text {
+fn colored_by<'a>(text: &'a str, mode: &'a RainbowMode) -> Text<'a> {
     let mut lines = Vec::new();
-    let mut idx = 0usize;
+    let mut palette_idx = 0usize;
 
     for line_str in text.split('\n') {
-        let spans: Vec<Span> = line_str
-            .chars()
-            .map(|c| {
-                let color = TEXT_PALETTE[idx % TEXT_PALETTE.len()];
-                idx += 1;
-                Span::styled(c.to_string(), Style::default().fg(color))
-            })
-            .collect();
+        let mut spans: Vec<Span> = Vec::new();
+
+        match mode {
+            RainbowMode::Char => {
+                for c in line_str.chars() {
+                    let color = TEXT_PALETTE[palette_idx % TEXT_PALETTE.len()];
+                    palette_idx += 1;
+                    spans.push(Span::styled(c.to_string(), Style::default().fg(color)));
+                }
+            }
+            RainbowMode::Word => {
+                let mut current_word = String::new();
+                for c in line_str.chars() {
+                    if c.is_whitespace() {
+                        if !current_word.is_empty() {
+                            let color = TEXT_PALETTE[palette_idx % TEXT_PALETTE.len()];
+                            palette_idx += 1;
+                            spans.push(Span::styled(current_word.clone(), Style::default().fg(color)));
+                            current_word.clear();
+                        }
+                        spans.push(Span::raw(c.to_string()));
+                    } else {
+                        current_word.push(c);
+                    }
+                }
+                if !current_word.is_empty() {
+                    let color = TEXT_PALETTE[palette_idx % TEXT_PALETTE.len()];
+                    palette_idx += 1;
+                    spans.push(Span::styled(current_word, Style::default().fg(color)));
+                }
+            }
+        }
+
         lines.push(Line::from(spans));
     }
 
@@ -67,6 +113,7 @@ fn colored_text(text: &str) -> Text {
 struct App {
     text: String,
     accent: Color,
+    rainbow_mode: RainbowMode,
 }
 
 impl App {
@@ -74,6 +121,7 @@ impl App {
         Self {
             text: String::new(),
             accent: pick_color(),
+            rainbow_mode: RainbowMode::Char,
         }
     }
 }
@@ -103,6 +151,9 @@ fn handle_events(app: &mut App) -> io::Result<bool> {
                 match key.code {
                     KeyCode::Char('x') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                         return Ok(true);
+                    }
+                    KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        app.rainbow_mode = app.rainbow_mode.toggle();
                     }
                     KeyCode::Char(c) => app.text.push(c),
                     KeyCode::Enter => app.text.push('\n'),
@@ -135,14 +186,21 @@ fn ui(frame: &mut Frame, app: &App) {
         areas[0],
     );
 
+    let text = colored_by(&app.text, &app.rainbow_mode);
+
     frame.render_widget(
-        Paragraph::new(colored_text(&app.text)).wrap(Wrap { trim: false }),
+        Paragraph::new(text).wrap(Wrap { trim: false }),
         areas[1],
     );
 
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(" Ctrl+ X: Exit ", bar_style),
+            Span::raw("   "),
+            Span::styled(
+                format!(" Ctrl+ R: [{}] ", app.rainbow_mode.label()),
+                bar_style,
+            ),
         ])),
         areas[2],
     );
