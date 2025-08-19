@@ -58,6 +58,11 @@ impl RainbowMode {
     }
 }
 
+enum InputMode {
+    Editing,
+    Saving,
+}
+
 fn pick_color() -> Color {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -114,6 +119,8 @@ struct App {
     text: String,
     accent: Color,
     rainbow_mode: RainbowMode,
+    input_mode: InputMode,
+    filename_input: String,
 }
 
 impl App {
@@ -122,6 +129,8 @@ impl App {
             text: String::new(),
             accent: pick_color(),
             rainbow_mode: RainbowMode::Char,
+            input_mode: InputMode::Editing,
+            filename_input: String::new(),
         }
     }
 }
@@ -148,17 +157,36 @@ fn handle_events(app: &mut App) -> io::Result<bool> {
     if event::poll(std::time::Duration::from_millis(50))? {
         if let Event::Key(key) = event::read()? {
             if key.kind == event::KeyEventKind::Press {
-                match key.code {
-                    KeyCode::Char('x') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        return Ok(true);
-                    }
-                    KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        app.rainbow_mode = app.rainbow_mode.toggle();
-                    }
-                    KeyCode::Char(c) => app.text.push(c),
-                    KeyCode::Enter => app.text.push('\n'),
-                    KeyCode::Backspace => { app.text.pop(); }
-                    _ => {}
+                match app.input_mode {
+                    InputMode::Saving => match key.code {
+                        KeyCode::Esc => {
+                            app.filename_input.clear();
+                            app.input_mode = InputMode::Editing;
+                        }
+                        KeyCode::Enter => {
+                            // persistence comes later
+                            app.filename_input.clear();
+                            app.input_mode = InputMode::Editing;
+                        }
+                        KeyCode::Char(c) => app.filename_input.push(c),
+                        KeyCode::Backspace => { app.filename_input.pop(); }
+                        _ => {}
+                    },
+                    InputMode::Editing => match key.code {
+                        KeyCode::Char('x') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                            return Ok(true);
+                        }
+                        KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                            app.input_mode = InputMode::Saving;
+                        }
+                        KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                            app.rainbow_mode = app.rainbow_mode.toggle();
+                        }
+                        KeyCode::Char(c) => app.text.push(c),
+                        KeyCode::Enter => app.text.push('\n'),
+                        KeyCode::Backspace => { app.text.pop(); }
+                        _ => {}
+                    },
                 }
             }
         }
@@ -186,22 +214,29 @@ fn ui(frame: &mut Frame, app: &App) {
         areas[0],
     );
 
-    let text = colored_by(&app.text, &app.rainbow_mode);
-
     frame.render_widget(
-        Paragraph::new(text).wrap(Wrap { trim: false }),
+        Paragraph::new(colored_by(&app.text, &app.rainbow_mode)).wrap(Wrap { trim: false }),
         areas[1],
     );
 
-    frame.render_widget(
-        Paragraph::new(Line::from(vec![
+    let bottom = match app.input_mode {
+        InputMode::Saving => Line::from(vec![
+            Span::styled(" Save as: ", bar_style),
+            Span::styled(app.filename_input.as_str(), bar_style),
+            Span::styled("█", bar_style),
+            Span::styled("  Esc to cancel ", bar_style),
+        ]),
+        InputMode::Editing => Line::from(vec![
             Span::styled(" Ctrl+ X: Exit ", bar_style),
+            Span::raw("   "),
+            Span::styled(" Ctrl+ S: Save ", bar_style),
             Span::raw("   "),
             Span::styled(
                 format!(" Ctrl+ R: [{}] ", app.rainbow_mode.label()),
                 bar_style,
             ),
-        ])),
-        areas[2],
-    );
+        ]),
+    };
+
+    frame.render_widget(Paragraph::new(bottom), areas[2]);
 }
