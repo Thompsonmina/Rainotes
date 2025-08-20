@@ -164,7 +164,15 @@ fn handle_events(app: &mut App) -> io::Result<bool> {
                             app.input_mode = InputMode::Editing;
                         }
                         KeyCode::Enter => {
-                            // persistence comes later
+                            let filename = app.filename_input.trim().to_string();
+                            if !filename.is_empty() {
+                                let path = if filename.ends_with(".txt") {
+                                    filename.clone()
+                                } else {
+                                    format!("{}.txt", filename)
+                                };
+                                let _ = std::fs::write(&path, &app.text);
+                            }
                             app.filename_input.clear();
                             app.input_mode = InputMode::Editing;
                         }
